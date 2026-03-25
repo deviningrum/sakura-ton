@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>桜 AI Agent — TON Blockchain</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;500;700;900&family=Zen+Kaku+Gothic+New:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@tonconnect/ui@2.4.2/dist/tonconnect-ui.min.js"></script>
+    <style>
+        :root {
+            --ink: #1a1a2e;
+            --paper: #faf6f0;
+            --sakura: #e8a0bf;
+            --sakura-deep: #c76b96;
+            --vermillion: #d4453b;
+            --gold: #c9a96e;
+            --indigo: #3d5a80;
+            --mist: rgba(250, 246, 240, 0.85);
+            --shadow: rgba(26, 26, 46, 0.12);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Zen Kaku Gothic New', sans-serif;
+            background: var(--paper);
+            color: var(--ink);
+            overflow-x: hidden;
+            line-height: 1.7;
+        }
+
+        /* === BACKGROUND PATTERN === */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background:
+                radial-gradient(circle at 20% 30%, rgba(232,160,191,0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(61,90,128,0.06) 0%, transparent 50%),
+                url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5 Q35 15 30 25 Q25 15 30 5z' fill='%23e8a0bf' opacity='0.03'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* === SAKURA PARTICLES === */
+        .sakura-container {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .petal {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: var(--sakura);
+            border-radius: 50% 0 50% 50%;
+            opacity: 0;
+            animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            0% { opacity: 0; transform: translateY(-20px) rotate(0deg) translateX(0); }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.3; }
+            100% { opacity: 0; transform: translateY(100vh) rotate(720deg) translateX(80px); }
+        }
+
+        /* === HEADER / NAV === */
+        .nav {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--mist);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(201,169,110,0.2);
+            z-index: 100;
+            transition: all 0.4s ease;
+        }
+
+        .nav-scrolled {
+            padding: 0.6rem 2rem;
+            box-shadow: 0 4px 30px var(--shadow);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+            color: var(--ink);
+        }
+
+        .logo-icon {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--vermillion), var(--sakura-deep));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            color: white;
+            box-shadow: 0 4px 15px rgba(212,69,59,0.3);
+        }
+
+        .logo-text {
+            font-family: 'Noto Serif JP', serif;
+            font-weight: 700;
+            font-size: 1.3rem;
+            letter-spacing: 0.02em;
+        }
+
+        .logo-sub {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--indigo);
+            opacity: 0.7;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: var(--ink);
+            font-size: 0.85rem;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            position: relative;
+            transition: color 0.3s;
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: var(--vermillion);
+            transition: width 0.3s ease;
+        }
+
+        .nav-links a:hover::after { width: 100%; }
+        .nav-links a:hover { color: var(--vermillion); }
+
+        /* TON Connect button is rendered by the SDK into #ton-connect-button */
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0.5); }
+            50% { box-shadow: 0 0 0 6px rgba(74,222,128,0); }
+        }
+
+        /* === HERO === */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 6rem 2rem 4rem;
+        }
+
+        .hero-content {
+            max-width: 900px;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(61,90,128,0.08);
+            border: 1px solid rgba(61,90,128,0.15);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: var(--indigo);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 2rem;
+            animation: fadeInUp 0.8s ease 0.2s both;
+        }
+
+        .hero-badge-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--vermillion);
+            animation: pulse 2s infinite;
+        }
+
+        .hero h1 {
+            font-family: 'Noto Serif JP', serif;
+            font-weight: 900;
+            font-size: clamp(2.8rem, 6vw, 5rem);
+            line-height: 1.15;
+            margin-bottom: 1.5rem;
+            animation: fadeInUp 0.8s ease 0.4s both;
+        }
+
+        .hero h1 .jp {
+            display: block;
+            font-size: 0.35em;
+            font-weight: 300;
+            letter-spacing: 0.3em;
+            color: var(--sakura-deep);
+            margin-bottom: 0.5rem;
+        }
+
+        .hero h1 .gradient {
+            background: linear-gradient(135deg, var(--vermillion), var(--sakura-deep), var(--indigo));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-desc {
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto 2.5rem;
+            color: rgba(26,26,46,0.7);
+            font-weight: 300;
+            line-height: 1.8;
+            animation: fadeInUp 0.8s ease 0.6s both;
+        }
+
+        .hero-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+            animation: fadeInUp 0.8s ease 0.8s both;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--vermillion), var(--sakura-deep));
+            color: white;
+            border: none;
+            padding: 0.9rem 2.2rem;
+            border-radius: 12px;
+            font-family: 'Zen Kaku Gothic New', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 25px rgba(212,69,59,0.3);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 35px rgba(212,69,59,0.4);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--ink);
+            border: 2px solid rgba(26,26,46,0.15);
+            padding: 0.8rem 2rem;
+            border-radius: 12px;
+            font-family: 'Zen Kaku Gothic New', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--vermillion);
+            color: var(--vermillion);
+            transform: translateY(-2px);
+        }
+
+        /* === FLOATING KANJI === */
+        .floating-kanji {
+            position: absolute;
+            font-family: 'Noto Serif JP', serif;
+            font-weight: 900;
+            opacity: 0.03;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* === SECTION TITLES === */
+        .section-title {
+            text-align: center;
+            margin-bottom: 3.5rem;
+        }
+
+        .section-title .jp-label {
+            font-family: 'Noto Serif JP', serif;
+            font-size: 0.8rem;
+            font-weight: 300;
+            letter-spacing: 0.4em;
+            color: var(--sakura-deep);
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .section-title h2 {
+            font-family: 'Noto Serif JP', serif;
+            font-weight: 700;
+            font-size: clamp(2rem, 4vw, 2.8rem);
+        }
+
+        .section-title p {
+            margin-top: 1rem;
+            color: rgba(26,26,46,0.6);
+            max-width: 550px;
+            margin-left: auto;
+            margin-right: auto;
+            font-weight: 300;
+        }
+
+        /* === FEATURES === */
+        .features {
+            padding: 6rem 2rem;
+            position: relative;
+        }
+
+        .features-grid {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .feature-card {
+            background: white;
+            border-radius: 20px;
+            padding: 2.2rem;
+            border: 1px solid rgba(201,169,110,0.12);
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--vermillion), var(--sakura), var(--gold));
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .feature-card:hover::before { opacity: 1; }
+
+        .feature-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 20px 60px var(--shadow);
+        }
+
+        .feature-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .feature-icon.red { background: rgba(212,69,59,0.08); }
+        .feature-icon.blue { background: rgba(61,90,128,0.08); }
+        .feature-icon.gold { background: rgba(201,169,110,0.1); }
+        .feature-icon.pink { background: rgba(232,160,191,0.12); }
+        .feature-icon.green { background: rgba(45,138,78,0.08); }
+        .feature-icon.purple { background: rgba(120,80,160,0.08); }
+
+        .feature-card h3 {
+            font-family: 'Noto Serif JP', serif;
+            font-size: 1.15rem;
+            font-weight: 700;
+            margin-bottom: 0.6rem;
+        }
+
+        .feature-card p {
+            font-size: 0.9rem;
+            color: rgba(26,26,46,0.6);
+            font-weight: 300;
+            line-height: 1.7;
+        }
+
+        /* === AI CHAT DEMO === */
+        .chat-section {
+            padding: 6rem 2rem;
+            background: linear-gradient(180deg, transparent, rgba(232,160,191,0.04), transparent);
+        }
+
+        .chat-container {
+            max-width: 700px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 24px;
+            border: 1px solid rgba(201,169,110,0.15);
+            overflow: hidden;
+            box-shadow: 0 20px 80px var(--shadow);
+        }
+
+        .chat-header {
+            padding: 1.2rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            border-bottom: 1px solid rgba(201,169,110,0.1);
+            background: rgba(250,246,240,0.5);
+        }
+
+        .chat-avatar {
+            width: 40px; height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--vermillion), var(--sakura-deep));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            color: white;
+        }
+
+        .chat-header-info h4 {
+            font-family: 'Noto Serif JP', serif;
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+
+        .chat-header-info span {
+            font-size: 0.72rem;
+            color: #2d8a4e;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .chat-header-info span::before {
+            content: '';
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: #2d8a4e;
+        }
+
+        .chat-messages {
+            padding: 1.5rem;
+            min-height: 350px;
+            max-height: 450px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .msg {
+            max-width: 80%;
+            padding: 0.8rem 1.1rem;
+            border-radius: 16px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            animation: msgIn 0.4s ease both;
+        }
+
+        @keyframes msgIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg.bot {
+            background: rgba(250,246,240,0.8);
+            border: 1px solid rgba(201,169,110,0.1);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .msg.user {
+            background: linear-gradient(135deg, var(--indigo), #2a4060);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .chat-input-area {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid rgba(201,169,110,0.1);
+            display: flex;
+            gap: 0.8rem;
+            align-items: center;
+            background: rgba(250,246,240,0.3);
+        }
+
+        .chat-input {
+            flex: 1;
+            border: 1px solid rgba(201,169,110,0.2);
+            background: white;
+            padding: 0.7rem 1rem;
+            border-radius: 12px;
+            font-family: 'Zen Kaku Gothic New', sans-serif;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .chat-input:focus {
+            border-color: var(--sakura-deep);
+        }
+
+        .chat-input::placeholder { color: rgba(26,26,46,0.3); }
+
+        .chat-send {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--vermillion), var(--sakura-deep));
+            border: none;
+            color: white;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .chat-send:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(212,69,59,0.3);
+        }
+
+        /* === AGENTS SHOWCASE === */
+        .agents {
+            padding: 6rem 2rem;
+        }
+
+        .agents-grid {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .agent-card {
+            background: white;
+            border-radius: 20px;
+            padding: 0;
+            overflow: hidden;
+            border: 1px solid rgba(201,169,110,0.12);
+            transition: all 0.4s ease;
+        }
+
+        .agent-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 20px 60px var(--shadow);
+        }
+
+        .agent-banner {
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            position: relative;
+        }
+
+        .agent-banner.commerce { background: linear-gradient(135deg, #fde8d8, #fad2c0); }
+        .agent-banner.trading { background: linear-gradient(135deg, #d8e8fd, #b8d4f8); }
+        .agent-banner.assistant { background: linear-gradient(135deg, #e8d8fd, #d0b8f8); }
+
+        .agent-body {
+            padding: 1.5rem;
+        }
+
+        .agent-tag {
+            display: inline-block;
+            padding: 0.2rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.8rem;
+        }
+
+        .agent-tag.live { background: rgba(45,138,78,0.1); color: #2d8a4e; }
+        .agent-tag.beta { background: rgba(201,169,110,0.15); color: #a0852e; }
+        .agent-tag.soon { background: rgba(61,90,128,0.1); color: var(--indigo); }
+
+        .agent-body h3 {
+            font-family: 'Noto Serif JP', serif;
+            font-size: 1.15rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .agent-body p {
+            font-size: 0.85rem;
+            color: rgba(26,26,46,0.6);
+            font-weight: 300;
+            line-height: 1.7;
+            margin-bottom: 1rem;
+        }
+
+        .agent-stats {
+            display: flex;
+            gap: 1.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(201,169,110,0.1);
+        }
+
+        .agent-stat {
+            font-size: 0.75rem;
+            color: rgba(26,26,46,0.5);
+        }
+
+        .agent-stat strong {
+            display: block;
+            font-size: 1.1rem;
+            color: var(--ink);
+            font-weight: 700;
+        }
+
+        /* === TON INFO === */
+        .ton-section {
+            padding: 6rem 2rem;
+            background: var(--ink);
+            color: var(--paper);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .ton-section::before {
+            content: '道';
+            position: absolute;
+            right: -5%;
+            top: 50%;
+            transform: translateY(-50%);
+            font-family: 'Noto Serif JP', serif;
+            font-size: 25rem;
+            font-weight: 900;
+            opacity: 0.03;
+            color: white;
+        }
+
+        .ton-section .section-title .jp-label { color: var(--sakura); }
+        .ton-section .section-title p { color: rgba(250,246,240,0.5); }
+
+        .ton-grid {
+            max-width: 900px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .ton-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 18px;
+            padding: 1.8rem;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .ton-card:hover {
+            background: rgba(255,255,255,0.08);
+            transform: translateY(-4px);
+        }
+
+        .ton-card h4 {
+            font-family: 'Noto Serif JP', serif;
+            font-size: 1.05rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .ton-card p {
+            font-size: 0.85rem;
+            opacity: 0.6;
+            font-weight: 300;
+            line-height: 1.7;
+        }
+
+        .ton-card .stat {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--gold);
+            margin-bottom: 0.3rem;
+            display: block;
+        }
+
+        /* === WALLET STATUS === */
+        .wallet-panel {
+            max-width: 600px;
+            margin: 3rem auto 0;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 18px;
+            padding: 1.5rem;
+            display: none;
+        }
+
+        .wallet-panel.show { display: block; animation: fadeInUp 0.5s ease; }
+
+        .wallet-panel h4 {
+            font-family: 'Noto Serif JP', serif;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .wallet-info-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .wallet-info-item {}
+
+        .wallet-info-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            opacity: 0.5;
+            display: block;
+            margin-bottom: 0.2rem;
+        }
+
+        .wallet-address {
+            font-family: 'Courier New', monospace;
+            font-size: 0.8rem;
+            background: rgba(255,255,255,0.08);
+            padding: 0.6rem 1rem;
+            border-radius: 10px;
+            word-break: break-all;
+            color: var(--gold);
+            user-select: all;
+            cursor: pointer;
+        }
+
+        .wallet-network {
+            font-size: 0.9rem;
+            color: rgba(250,246,240,0.8);
+        }
+
+        .wallet-actions {
+            display: flex;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        .wallet-action-btn {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: var(--paper);
+            padding: 0.6rem 1.2rem;
+            border-radius: 10px;
+            font-family: 'Zen Kaku Gothic New', sans-serif;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .wallet-action-btn:hover {
+            background: rgba(255,255,255,0.15);
+            transform: translateY(-2px);
+        }
+
+        .wallet-action-btn.disconnect {
+            border-color: rgba(212,69,59,0.4);
+            color: #f87171;
+        }
+
+        .wallet-action-btn.disconnect:hover {
+            background: rgba(212,69,59,0.15);
+        }
+
+        .tx-status {
+            margin-top: 0.8rem;
+            font-size: 0.82rem;
+            padding: 0;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .tx-status.pending {
+            background: rgba(201,169,110,0.15);
+            border: 1px solid rgba(201,169,110,0.3);
+            color: var(--gold);
+            padding: 0.6rem 1rem;
+        }
+
+        .tx-status.success {
+            background: rgba(45,138,78,0.15);
+            border: 1px solid rgba(45,138,78,0.3);
+            color: #4ade80;
+            padding: 0.6rem 1rem;
+        }
+
+        .tx-status.error {
+            background: rgba(212,69,59,0.15);
+            border: 1px solid rgba(212,69,59,0.3);
+            color: #f87171;
+            padding: 0.6rem 1rem;
+        }
+
+        /* TON Connect Button Override Styles */
+        #ton-connect-button {
+            display: flex;
+            align-items: center;
+        }
+
+        #ton-connect-button button {
+            border-radius: 10px !important;
+            font-family: 'Zen Kaku Gothic New', sans-serif !important;
+        }
+
+        /* === FOOTER === */
+        footer {
+            padding: 4rem 2rem 2rem;
+            border-top: 1px solid rgba(201,169,110,0.12);
+            text-align: center;
+        }
+
+        .footer-brand {
+            font-family: 'Noto Serif JP', serif;
+            font-weight: 700;
+            font-size: 1.3rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin: 1.5rem 0;
+            flex-wrap: wrap;
+        }
+
+        .footer-links a {
+            text-decoration: none;
+            color: rgba(26,26,46,0.5);
+            font-size: 0.85rem;
+            transition: color 0.3s;
+        }
+
+        .footer-links a:hover { color: var(--vermillion); }
+
+        .footer-copy {
+            font-size: 0.75rem;
+            color: rgba(26,26,46,0.35);
+            margin-top: 1.5rem;
+        }
+
+        /* === ANIMATIONS === */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s ease;
+        }
+
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* === TYPING INDICATOR === */
+        .typing {
+            display: flex;
+            gap: 4px;
+            padding: 0.8rem 1.1rem;
+            align-self: flex-start;
+        }
+
+        .typing span {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--sakura-deep);
+            opacity: 0.4;
+            animation: typingDot 1.4s infinite;
+        }
+
+        .typing span:nth-child(2) { animation-delay: 0.2s; }
+        .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingDot {
+            0%, 60%, 100% { opacity: 0.4; transform: translateY(0); }
+            30% { opacity: 1; transform: translateY(-4px); }
+        }
+
+        /* === HAMBURGER === */
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 4px;
+        }
+
+        .hamburger span {
+            width: 24px; height: 2px;
+            background: var(--ink);
+            border-radius: 2px;
+            transition: all 0.3s;
+        }
+
+        /* === RESPONSIVE === */
+        @media (max-width: 768px) {
+            .hamburger { display: flex; }
+
+            .nav-links {
+                position: fixed;
+                top: 0; right: -100%;
+                width: 280px;
+                height: 100vh;
+                background: var(--paper);
+                flex-direction: column;
+                padding: 5rem 2rem;
+                gap: 1.5rem;
+                transition: right 0.4s ease;
+                box-shadow: -10px 0 40px var(--shadow);
+                z-index: 200;
+            }
+
+            .nav-links.open { right: 0; }
+
+            .hero h1 { font-size: 2.5rem; }
+            .features-grid, .agents-grid { grid-template-columns: 1fr; }
+        }
+
+        /* === SCROLL BAR === */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--sakura); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <!-- Sakura Petals -->
+    <div class="sakura-container" id="sakuraContainer"></div>
+
+    <!-- Navigation -->
+    <nav class="nav" id="navbar">
+        <a href="#" class="logo">
+            <div class="logo-icon">桜</div>
+            <div>
+                <div class="logo-text">Sakura AI</div>
+                <div class="logo-sub">TON Blockchain Agent</div>
+            </div>
+        </a>
+        <ul class="nav-links" id="navLinks">
+            <li><a href="#features">Features</a></li>
+            <li><a href="#chat">AI Chat</a></li>
+            <li><a href="#agents">Agents</a></li>
+            <li><a href="#ton">TON</a></li>
+        </ul>
+        <div style="display:flex;align-items:center;gap:1rem;">
+            <div id="ton-connect-button"></div>
+            <button class="hamburger" id="hamburger" onclick="toggleMenu()">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero" id="hero">
+        <div class="floating-kanji" style="left:5%;top:20%;font-size:12rem;">人工</div>
+        <div class="floating-kanji" style="right:8%;bottom:15%;font-size:10rem;">知能</div>
+        <div class="hero-content">
+            <div class="hero-badge">
+                <span class="hero-badge-dot"></span>
+                Live on TON Blockchain
+            </div>
+            <h1>
+                <span class="jp">人工知能エージェント</span>
+                <span class="gradient">AI Agents</span> for the<br>TON Ecosystem
+            </h1>
+            <p class="hero-desc">
+                Experience next-generation AI-powered agents directly inside Telegram. 
+                Commerce, trading, automation — all connected to the TON blockchain 
+                with seamless wallet integration.
+            </p>
+            <div class="hero-actions">
+                <button class="btn-primary" onclick="document.getElementById('chat').scrollIntoView({behavior:'smooth'})">
+                    Try AI Chat ⛩
+                </button>
+                <a href="#features" class="btn-secondary">
+                    Explore Features →
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="features" id="features">
+        <div class="section-title reveal">
+            <span class="jp-label">特徴</span>
+            <h2>Powerful AI Capabilities</h2>
+            <p>Our agents combine artificial intelligence with TON blockchain to deliver secure, fast, and intelligent experiences.</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card reveal">
+                <div class="feature-icon red">🤖</div>
+                <h3>AI Commerce Agent</h3>
+                <p>Intelligent shopping assistant that finds products, compares prices, and handles payments via TON — all within Telegram.</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon blue">📊</div>
+                <h3>Smart Trading Bot</h3>
+                <p>AI-powered market analysis, automated trading strategies, and portfolio management on TON DEX platforms.</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon gold">💎</div>
+                <h3>TON Wallet Integration</h3>
+                <p>Seamless wallet connection for instant payments, token swaps, and cross-chain transactions through natural conversation.</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon pink">🎨</div>
+                <h3>NFT Assistant</h3>
+                <p>Browse, mint, and trade NFTs on TON through an AI-guided experience. Discover collections and manage your gallery.</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon green">⚡</div>
+                <h3>Automation Workflows</h3>
+                <p>Create custom agent-to-agent workflows that coordinate payments, tasks, and data flows across the TON network.</p>
+            </div>
+            <div class="feature-card reveal">
+                <div class="feature-icon purple">🔐</div>
+                <h3>Secure & Private</h3>
+                <p>End-to-end encryption with on-chain verification. Your data stays yours, your transactions stay transparent.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- AI Chat Demo -->
+    <section class="chat-section" id="chat">
+        <div class="section-title reveal">
+            <span class="jp-label">対話</span>
+            <h2>Talk to Sakura AI</h2>
+            <p>Experience the power of our AI agent. Ask about TON, crypto, or anything — Sakura is here to help.</p>
+        </div>
+        <div class="chat-container reveal">
+            <div class="chat-header">
+                <div class="chat-avatar">桜</div>
+                <div class="chat-header-info">
+                    <h4>Sakura AI Agent</h4>
+                    <span>Online — TON Connected</span>
+                </div>
+            </div>
+            <div class="chat-messages" id="chatMessages">
+                <div class="msg bot">
+                    こんにちは! 🌸 I'm Sakura, your AI assistant on the TON blockchain. I can help with trading, payments, NFTs, and more. How can I assist you today?
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" class="chat-input" id="chatInput" placeholder="Ask Sakura anything..." 
+                    onkeydown="if(event.key==='Enter')sendMessage()">
+                <button class="chat-send" onclick="sendMessage()">➤</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Agents -->
+    <section class="agents" id="agents">
+        <div class="section-title reveal">
+            <span class="jp-label">代理人</span>
+            <h2>Our AI Agents</h2>
+            <p>A growing ecosystem of specialized agents for the TON blockchain.</p>
+        </div>
+        <div class="agents-grid">
+            <div class="agent-card reveal">
+                <div class="agent-banner commerce">🛒</div>
+                <div class="agent-body">
+                    <span class="agent-tag live">Live</span>
+                    <h3>Commerce Agent</h3>
+                    <p>Full e-commerce experience inside Telegram. Browse products, get AI recommendations, and pay with TON.</p>
+                    <div class="agent-stats">
+                        <div class="agent-stat"><strong>12K+</strong> Transactions</div>
+                        <div class="agent-stat"><strong>98%</strong> Satisfaction</div>
+                    </div>
+                </div>
+            </div>
+            <div class="agent-card reveal">
+                <div class="agent-banner trading">📈</div>
+                <div class="agent-body">
+                    <span class="agent-tag beta">Beta</span>
+                    <h3>Trading Agent</h3>
+                    <p>AI-driven market signals, automated limit orders, and portfolio rebalancing on TON DEX.</p>
+                    <div class="agent-stats">
+                        <div class="agent-stat"><strong>$2.1M</strong> Volume</div>
+                        <div class="agent-stat"><strong>3.2K</strong> Users</div>
+                    </div>
+                </div>
+            </div>
+            <div class="agent-card reveal">
+                <div class="agent-banner assistant">🧠</div>
+                <div class="agent-body">
+                    <span class="agent-tag soon">Coming Soon</span>
+                    <h3>Personal Assistant</h3>
+                    <p>Your personal AI that manages tasks, schedules payments, and coordinates across TON services.</p>
+                    <div class="agent-stats">
+                        <div class="agent-stat"><strong>Q2</strong> Launch</div>
+                        <div class="agent-stat"><strong>5K+</strong> Waitlist</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- TON Section -->
+    <section class="ton-section" id="ton">
+        <div class="section-title reveal">
+            <span class="jp-label">ブロックチェーン</span>
+            <h2>Built on TON</h2>
+            <p>The Open Network provides the speed, security, and scalability our AI agents demand.</p>
+        </div>
+        <div class="ton-grid">
+            <div class="ton-card reveal">
+                <span class="stat">~0.2s</span>
+                <h4>Block Time</h4>
+                <p>Near-instant finality for real-time AI agent transactions.</p>
+            </div>
+            <div class="ton-card reveal">
+                <span class="stat">$0.01</span>
+                <h4>Transaction Fee</h4>
+                <p>Micro-payments that make agent-to-agent coordination viable.</p>
+            </div>
+            <div class="ton-card reveal">
+                <span class="stat">900M+</span>
+                <h4>Telegram Users</h4>
+                <p>Direct access to the world's largest crypto-adjacent user base.</p>
+            </div>
+        </div>
+        <div class="wallet-panel" id="walletPanel">
+            <h4>🔗 Wallet Connected</h4>
+            <div class="wallet-info-grid">
+                <div class="wallet-info-item">
+                    <span class="wallet-info-label">Address</span>
+                    <div class="wallet-address" id="walletAddress">Not connected</div>
+                </div>
+                <div class="wallet-info-item">
+                    <span class="wallet-info-label">Network</span>
+                    <div class="wallet-network" id="walletNetwork">—</div>
+                </div>
+                <div class="wallet-info-item">
+                    <span class="wallet-info-label">Wallet App</span>
+                    <div class="wallet-network" id="walletApp">—</div>
+                </div>
+            </div>
+            <div class="wallet-actions">
+                <button class="wallet-action-btn" id="sendTxBtn" onclick="sendTestTransaction()">
+                    ⚡ Send Test Transaction (0.01 TON)
+                </button>
+                <button class="wallet-action-btn disconnect" id="disconnectBtn" onclick="disconnectWallet()">
+                    ✕ Disconnect Wallet
+                </button>
+            </div>
+            <div class="tx-status" id="txStatus"></div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-brand">桜 Sakura AI</div>
+        <p style="font-size:0.85rem;color:rgba(26,26,46,0.5);max-width:500px;margin:0.5rem auto;">
+            Next-generation AI agents powered by the TON blockchain ecosystem.
+        </p>
+        <div class="footer-links">
+            <a href="#">Documentation</a>
+            <a href="#">GitHub</a>
+            <a href="#">Telegram</a>
+            <a href="#">Twitter/X</a>
+            <a href="#">TON Explorer</a>
+        </div>
+        <p class="footer-copy">© 2026 Sakura AI Agent — Built for the TON Hackathon</p>
+    </footer>
+
+    <script>
+        // ===== TON WALLET CONNECTION (TON Connect UI v2.4.2) =====
+        let tonConnectUI = null;
+        let currentWallet = null;
+
+        // Convert raw address to user-friendly format
+        function formatAddress(rawAddress, testnet = false) {
+            // For display: shorten the raw hex address
+            if (rawAddress && rawAddress.length > 20) {
+                return rawAddress.slice(0, 8) + '...' + rawAddress.slice(-8);
+            }
+            return rawAddress || 'Unknown';
+        }
+
+        // Determine network name from chain ID
+        function getNetworkName(chain) {
+            if (chain === '-239') return 'TON Mainnet';
+            if (chain === '-3') return 'TON Testnet';
+            return 'TON Network (Chain ' + chain + ')';
+        }
+
+        // Update all wallet UI elements
+        function updateWalletUI(wallet) {
+            const panel = document.getElementById('walletPanel');
+            const addressEl = document.getElementById('walletAddress');
+            const networkEl = document.getElementById('walletNetwork');
+            const appEl = document.getElementById('walletApp');
+
+            if (wallet) {
+                currentWallet = wallet;
+                const addr = wallet.account.address;
+                const chain = wallet.account.chain;
+                const walletName = wallet.device?.appName || 'Unknown Wallet';
+
+                addressEl.textContent = addr;
+                addressEl.title = 'Click to copy full address';
+                networkEl.textContent = getNetworkName(chain);
+                appEl.textContent = walletName;
+                panel.classList.add('show');
+
+                // Update chat bot greeting
+                addBotMessage('🎉 Wallet connected! I can see you\'re using ' + walletName + '. You\'re now ready to interact with TON blockchain through me. Try asking about trading, payments, or NFTs!');
+            } else {
+                currentWallet = null;
+                addressEl.textContent = 'Not connected';
+                networkEl.textContent = '—';
+                appEl.textContent = '—';
+                panel.classList.remove('show');
+            }
+        }
+
+        // Initialize TON Connect
+        async function initTonConnect() {
+            try {
+                // The manifest URL must be accessible from the internet
+                // For local dev, use the demo manifest; for production, host your own
+                tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
+                    manifestUrl: 'https://ton-connect.github.io/demo-dapp-with-wallet/tonconnect-manifest.json',
+                    buttonRootId: 'ton-connect-button'
+                });
+
+                // Listen for wallet connection status changes
+                tonConnectUI.onStatusChange(wallet => {
+                    console.log('Wallet status changed:', wallet);
+                    updateWalletUI(wallet);
+                });
+
+                // CRITICAL: Restore previous connection on page load
+                // This checks if user was previously connected and auto-reconnects
+                // It also detects injected wallets (browser extensions like Tonkeeper, OpenMask, MyTonWallet)
+                await tonConnectUI.connectionRestored;
+                console.log('TON Connect initialized. Connected:', tonConnectUI.connected);
+
+                if (tonConnectUI.connected) {
+                    updateWalletUI(tonConnectUI.wallet);
+                }
+            } catch (e) {
+                console.error('TON Connect init error:', e);
+            }
+        }
+
+        // Disconnect wallet
+        async function disconnectWallet() {
+            if (tonConnectUI && tonConnectUI.connected) {
+                try {
+                    await tonConnectUI.disconnect();
+                    clearTxStatus();
+                    addBotMessage('Wallet disconnected. Connect again anytime to resume using AI agents on TON! 🌸');
+                } catch (e) {
+                    console.error('Disconnect error:', e);
+                }
+            }
+        }
+
+        // Send a test transaction (0.01 TON)
+        async function sendTestTransaction() {
+            if (!tonConnectUI || !tonConnectUI.connected) {
+                setTxStatus('Please connect your wallet first.', 'error');
+                return;
+            }
+
+            setTxStatus('⏳ Waiting for wallet confirmation...', 'pending');
+
+            try {
+                // Transaction: send 0.01 TON to self (test transaction)
+                const transaction = {
+                    validUntil: Math.floor(Date.now() / 1000) + 600, // 10 minutes
+                    messages: [
+                        {
+                            // Send to self (the connected wallet address)
+                            address: tonConnectUI.wallet.account.address,
+                            amount: '10000000' // 0.01 TON in nanoTON (1 TON = 1,000,000,000 nanoTON)
+                        }
+                    ]
+                };
+
+                const result = await tonConnectUI.sendTransaction(transaction);
+                console.log('Transaction result:', result);
+                setTxStatus('✅ Transaction sent successfully! BOC: ' + result.boc.slice(0, 20) + '...', 'success');
+                addBotMessage('Transaction confirmed! 🎉 Your 0.01 TON test transaction was processed successfully on the TON blockchain.');
+            } catch (e) {
+                console.error('Transaction error:', e);
+                if (e.message && e.message.includes('User rejected')) {
+                    setTxStatus('❌ Transaction rejected by user.', 'error');
+                } else {
+                    setTxStatus('❌ Transaction failed: ' + (e.message || 'Unknown error'), 'error');
+                }
+            }
+        }
+
+        function setTxStatus(message, type) {
+            const el = document.getElementById('txStatus');
+            el.textContent = message;
+            el.className = 'tx-status ' + type;
+        }
+
+        function clearTxStatus() {
+            const el = document.getElementById('txStatus');
+            el.textContent = '';
+            el.className = 'tx-status';
+        }
+
+        // Copy address to clipboard on click
+        document.addEventListener('click', function(e) {
+            if (e.target.id === 'walletAddress' && currentWallet) {
+                navigator.clipboard.writeText(currentWallet.account.address).then(() => {
+                    const original = e.target.textContent;
+                    e.target.textContent = '✓ Copied!';
+                    e.target.style.color = '#4ade80';
+                    setTimeout(() => {
+                        e.target.textContent = original;
+                        e.target.style.color = '';
+                    }, 1500);
+                });
+            }
+        });
+
+        // ===== AI CHAT (DEMO) =====
+        const responses = {
+            'hello': 'Hello! 🌸 Welcome to Sakura AI. I can help you navigate the TON ecosystem. What would you like to explore?',
+            'hi': 'Hi there! 🌸 Ready to explore the world of AI agents on TON? Ask me about trading, NFTs, or payments!',
+            'ton': 'TON (The Open Network) is a fast, scalable blockchain integrated with Telegram. Our AI agents leverage TON for instant payments, smart contracts, and decentralized services! 🚀',
+            'price': 'I can help you check TON token prices and market data! With our Trading Agent, you can also set up automated buy/sell orders directly through Telegram. 📊',
+            'nft': 'TON has a thriving NFT ecosystem! I can help you discover collections, check floor prices, and even mint new NFTs — all through our conversational interface. 🎨',
+            'wallet': 'To get started, connect your TON wallet using the Connect button in the top right! We support Tonkeeper, MyTonWallet, OpenMask, Tonhub and other major wallets — both mobile apps and browser extensions. 🔐',
+            'trade': 'Our Trading Agent analyzes market trends using AI and can execute trades on TON DEX platforms. Want me to show you recent market signals? 📈',
+            'payment': 'Payments on TON are nearly instant (~0.2s) with fees under $0.01! Our Commerce Agent enables seamless purchasing within Telegram conversations. ⚡',
+            'send': 'You can send TON directly through our interface! Just connect your wallet and use the "Send Test Transaction" button below to try it out. ⚡',
+            'balance': currentWallet ? 'Your wallet is connected! Check your balance directly in your wallet app or on TON Explorer. 💎' : 'Connect your wallet first to check your balance! Use the Connect button in the top right. 💎',
+            'help': 'Here\'s what I can help with:\n🛒 Commerce — shop & pay with TON\n📊 Trading — AI market analysis\n🎨 NFTs — browse & mint\n💎 Wallet — manage your TON\n⚡ Send — send TON transactions\n🔗 Connect — wallet connection help\n\nJust ask about any topic!',
+            'connect': 'Click the "Connect Wallet" button in the top right corner. A modal will appear showing all supported wallets including Tonkeeper, MyTonWallet, and OpenMask. If you have a browser extension installed, it will be detected automatically! 🔗',
+        };
+
+        function getResponse(input) {
+            const lower = input.toLowerCase();
+            for (const [key, val] of Object.entries(responses)) {
+                if (lower.includes(key)) return val;
+            }
+            const defaults = [
+                'That\'s an interesting question! 🌸 As an AI agent on TON, I\'m constantly learning. Let me think about the best way to help you with that.',
+                'Great question! While I\'m a demo right now, the full Sakura AI agent on Telegram can handle complex tasks including payments, trading, and more! 🚀',
+                'I appreciate your curiosity! 🌸 Connect your TON wallet to unlock the full potential of our AI agents — from automated trading to NFT management.',
+            ];
+            return defaults[Math.floor(Math.random() * defaults.length)];
+        }
+
+        function addBotMessage(text) {
+            const messages = document.getElementById('chatMessages');
+            const botMsg = document.createElement('div');
+            botMsg.className = 'msg bot';
+            botMsg.textContent = text;
+            messages.appendChild(botMsg);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const messages = document.getElementById('chatMessages');
+
+            // User message
+            const userMsg = document.createElement('div');
+            userMsg.className = 'msg user';
+            userMsg.textContent = text;
+            messages.appendChild(userMsg);
+            input.value = '';
+
+            // Typing indicator
+            const typing = document.createElement('div');
+            typing.className = 'typing';
+            typing.innerHTML = '<span></span><span></span><span></span>';
+            messages.appendChild(typing);
+            messages.scrollTop = messages.scrollHeight;
+
+            // Bot response
+            setTimeout(() => {
+                typing.remove();
+                const botMsg = document.createElement('div');
+                botMsg.className = 'msg bot';
+                botMsg.textContent = getResponse(text);
+                messages.appendChild(botMsg);
+                messages.scrollTop = messages.scrollHeight;
+            }, 800 + Math.random() * 700);
+        }
+
+        // ===== SAKURA PETALS =====
+        function createPetals() {
+            const container = document.getElementById('sakuraContainer');
+            for (let i = 0; i < 20; i++) {
+                const petal = document.createElement('div');
+                petal.className = 'petal';
+                petal.style.left = Math.random() * 100 + '%';
+                petal.style.width = (8 + Math.random() * 8) + 'px';
+                petal.style.height = petal.style.width;
+                petal.style.animationDuration = (6 + Math.random() * 8) + 's';
+                petal.style.animationDelay = Math.random() * 10 + 's';
+                petal.style.opacity = 0.2 + Math.random() * 0.4;
+                container.appendChild(petal);
+            }
+        }
+        createPetals();
+
+        // ===== NAV SCROLL =====
+        window.addEventListener('scroll', () => {
+            document.getElementById('navbar').classList.toggle('nav-scrolled', window.scrollY > 50);
+        });
+
+        // ===== REVEAL ON SCROLL =====
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+        // ===== MOBILE MENU =====
+        function toggleMenu() {
+            document.getElementById('navLinks').classList.toggle('open');
+        }
+
+        // ===== INIT TON CONNECT ON PAGE LOAD =====
+        window.addEventListener('DOMContentLoaded', initTonConnect);
+    </script>
+</body>
+</html>
